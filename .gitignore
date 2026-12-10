@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# Datasets & Images (never commit raw datasets!)
+data/
+datasets/
+*.jpg
+*.jpeg
+*.png
+!assets/*.png
+*.tif
+*.tiff
+
+# Model weights, engines & run outputs
+*.pt
+*.pth
+*.onnx
+*.engine
+*.plan
+runs/
+outputs/
+checkpoints/
+logs/
+*.log
+
+# OS / IDE
+.DS_Store
+.vscode/
+.idea/
+.~*
+~$*

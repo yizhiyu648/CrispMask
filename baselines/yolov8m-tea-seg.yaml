@@ -1,0 +1,40 @@
+# YOLOv8-TEA instance segmenter (Wang et al., Agronomy 2025, 15(6):1318, doi:10.3390/agronomy15061318),
+# re-implemented following the published description (no official code; topology from Figs. 1b, 2, 6 and 10).
+# Base: Ultralytics YOLOv8m-seg with its m-scale channels and repeats written out (depth 0.67, width 0.75,
+# max_channels 768), so both multiples are 1 and the custom modules receive their true channel counts.
+# Rows marked TEA differ from yolov8m-seg. Build only after yolov8tea_modules.register(); every choice the paper
+# leaves open is listed in yolov8tea_modules.TEA_CHOICES.
+
+nc: 80 # overridden by the dataset (1, 'tea')
+depth_multiple: 1.0
+width_multiple: 1.0
+
+backbone:
+  # [from, repeats, module, args]
+  - [-1, 1, Conv, [48, 3, 2]] # 0-P1/2
+  - [-1, 1, Conv, [96, 3, 2]] # 1-P2/4
+  - [-1, 2, C2f, [96, True]] # 2
+  - [-1, 1, Conv, [192, 3, 2]] # 3-P3/8
+  - [-1, 1, MobileViTBlock, [192, 64, 2, 128, 4, 2, 0.05]] # 4 TEA: was C2f(192, n=4); [c, d, L, ffn, heads, patch, dropout]
+  - [-1, 1, Conv, [384, 3, 2]] # 5-P4/16
+  - [-1, 1, MobileViTBlock, [384, 80, 4, 160, 4, 2, 0.05]] # 6 TEA: was C2f(384, n=4)
+  - [-1, 1, Conv, [576, 3, 2]] # 7-P5/32
+  - [-1, 2, C2f, [576, True]] # 8
+  - [-1, 1, SPPF, [576, 5]] # 9
+  - [-1, 1, C2PSA, [576]] # 10 TEA: inserted after SPPF
+
+head:
+  - [-1, 1, DySample, [576, 2, "lp", 4]] # 11 TEA: was nn.Upsample; [c, scale, style, groups]
+  - [[-1, 6], 1, Concat, [1]] # 12 cat backbone P4
+  - [-1, 2, C2f, [384]] # 13
+  - [-1, 1, DySample, [384, 2, "lp", 4]] # 14 TEA: was nn.Upsample
+  - [[-1, 4], 1, Concat, [1]] # 15 cat backbone P3
+  - [-1, 2, C2f, [192]] # 16
+  - [-1, 1, CoTAttention, [192, 3]] # 17 TEA: inserted (P3/8-small); [c, k]
+  - [-1, 1, Conv, [192, 3, 2]] # 18
+  - [[-1, 13], 1, Concat, [1]] # 19 cat head P4
+  - [-1, 2, C2f, [384]] # 20 (P4/16-medium)
+  - [-1, 1, Conv, [384, 3, 2]] # 21
+  - [[-1, 10], 1, Concat, [1]] # 22 cat head P5
+  - [-1, 2, C2f, [576]] # 23 (P5/32-large)
+  - [[17, 20, 23], 1, SegmentTEA, [nc, 32, 192]] # 24 TEA: Segment with the DWConv classification branch
