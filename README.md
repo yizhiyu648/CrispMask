@@ -133,7 +133,7 @@ pip install -r requirements.txt
 > **Note:** No dataset images, annotations, or model weights are distributed in this repository.
 
 1. **Public tea shoot benchmark:** Download version 16 of the public *tea* dataset (CC BY 4.0) from [Roboflow Universe](https://universe.roboflow.com/tea-uim6p/tea-1jise/dataset/16). Use `manifests/public_split_70_15_15_manifest.json` to reproduce the exact source-grouped 70 / 15 / 15 (`train` / `DEV` / `TEST`) partition without source leakage across splits, and `manifests/stageb_train1916_manifest.json` for Stage B (RABA).
-2. **Trained weights & field dataset (`MaojianField`):** Trained model weights are available from the corresponding author upon reasonable request. The field images collected by the authors (`MaojianField`) are not publicly available because they are being used in ongoing research.
+2. **Trained model weights:** Trained model weights are available from the corresponding author upon reasonable request.
 
 ---
 
