@@ -8,12 +8,10 @@ Official PyTorch implementation of:
 
 > **CrispMask: Real-time tea shoot instance segmentation with morphological fidelity learning, reference-anchored basis adaptation, and geometric confidence coupling**
 >
-> Zhiyuan Yang<sup>a</sup>, Jiae Yang<sup>b</sup>, Haobin Guo<sup>a</sup>, Mingxin Hou<sup>a,*</sup>, Zhaojun Niu<sup>c</sup>, Yujia Wang<sup>c,d</sup>, Yichen Yao<sup>a</sup>
+> Zhiyuan Yang<sup>a</sup>, Haobin Guo<sup>a</sup>, Mingxin Hou<sup>a,*</sup>, Zhaojun Niu<sup>b</sup>, Yichen Yao<sup>a</sup>
 >
 > <sup>a</sup> School of Mechanical Engineering, Guangdong Ocean University, Zhanjiang, 524088, Guangdong, China
-> <sup>b</sup> School of Vehicle and Mobility, Tsinghua University, Beijing, 100084, China
-> <sup>c</sup> Institute of Agricultural Machinery Research, Chinese Academy of Tropical Agricultural Sciences, Zhanjiang, 524013, Guangdong, China
-> <sup>d</sup> School of Software, Northwestern Polytechnical University, Xi'an, 710129, Shaanxi, China
+> <sup>b</sup> Institute of Agricultural Machinery Research, Chinese Academy of Tropical Agricultural Sciences, Zhanjiang, 524013, Guangdong, China
 >
 > *Submitted to Biosystems Engineering (Elsevier)* | Corresponding author: Mingxin Hou (`houmx@gdou.edu.cn`)
 
@@ -25,7 +23,7 @@ Official PyTorch implementation of:
 
 ## Abstract
 
-Selective robotic plucking of premium tea requires each tender shoot to be outlined precisely because the plucking point lies on a stem only a few pixels wide. Computer vision for tea shoots has been developed mainly for detection, and real-time segmentation models are limited in two aspects: masks are scored by box confidences nearly uncorrelated with mask quality, and they are linear combinations of a few low-resolution shared prototypes that blur thin stems; shoots are thus detected reliably but seldom outlined precisely. To overcome both limitations, three methods were proposed and integrated into YOLO26s-seg to form **CrispMask**: with **geometric confidence coupling (GCC)**, each shoot's confidence is tied to its mask quality, and with **morphological fidelity learning (MFL)** and **reference-anchored basis adaptation (RABA)**, the prototypes are refined so that buds, young leaves, and thin stems are outlined sharply. On a public tea shoot dataset, the confidence of CrispMask closely tracked mask quality, and average precision at a strict intersection-over-union threshold of 0.90 increased by 20.67 percentage points over YOLO26s-seg (22.91% to 43.58%) with a 0.25% parameter increase; CrispMask also surpassed eight representative models in average precision, skeleton agreement, and plucking-point localization, remained effective on field images, and ran in real time on embedded devices. These results indicate that robotic vision can advance from locating shoots to outlining them precisely and deriving stem plucking points via mask skeletons, providing a perception basis for autonomous harvesting of premium tea.
+Selective robotic plucking of premium tea requires each tender shoot to be outlined precisely because the plucking point lies on a stem only a few pixels wide. Computer vision for tea shoots has been developed mainly for detection, and real-time segmentation models are limited in two aspects: masks are scored by box confidences nearly uncorrelated with mask quality, and they are linear combinations of a few low-resolution shared prototypes that blur thin stems; shoots are thus detected reliably but seldom outlined precisely. To overcome both limitations, three methods were proposed and integrated into YOLO26s-seg to form **CrispMask**: with **geometric confidence coupling (GCC)**, each shoot's confidence is tied to its mask quality, and with **morphological fidelity learning (MFL)** and **reference-anchored basis adaptation (RABA)**, the prototypes are refined so that buds, young leaves, and thin stems are outlined sharply. On a public tea shoot dataset, the confidence of CrispMask closely tracked mask quality, and average precision at a strict intersection-over-union threshold of 0.90 increased by 20.67 percentage points over YOLO26s-seg (22.91% to 43.58%) with a 0.25% parameter increase; CrispMask also surpassed eight representative models in average precision, skeleton agreement, and plucking-point localisation, remained effective on field images, and ran in real time on embedded devices. These results indicate that robotic vision can advance from locating shoots to outlining them precisely and deriving stem plucking points via mask skeletons, providing a perception basis for autonomous harvesting of premium tea.
 
 ---
 
@@ -39,7 +37,7 @@ CrispMask addresses confidence miscalibration and coarse shared-basis geometry t
    - *Learned Quality Head* (+17,089 parameters): Concatenates 16-channel projected anchor features with 32 mask coefficients into a 48 → 32 → 32 → 1 MLP predicting mask IoU $q_i$ for NMS scoring ($p_i \cdot q_i$).
    - *Analytic Quality Index (AQI)* (training-free): Evaluates each retained binary mask $M_i(x) = \mathbf{1}[z_i(x) > 0]$ against its temperature-scaled foreground probability field $\pi_i(x) = \sigma(z_i(x)/\tau)$ ($\tau = 1.5$) over the box ROI:
      $$\hat{q}_i = \frac{I_i}{U_i} = \frac{I_i}{A_i} \cdot \frac{A_i}{A_i + E_i}, \qquad s_i = p_i \hat{q}_i$$
-     combining interior confidence ($I_i / A_i$) with an exterior factor ($A_i / (A_i + E_i)$) that penalizes response mass $E_i$ spilling past the predicted contour.
+     combining interior confidence ($I_i / A_i$) with an exterior factor ($A_i / (A_i + E_i)$) that penalises response mass $E_i$ spilling past the predicted contour.
 
 <p align="center">
   <img src="assets/aqi_mechanism.png" width="90%" alt="Geometric confidence coupling and Analytic Quality Index (AQI)"/>
@@ -149,7 +147,7 @@ python crispmask/stageb_raba.py --help
 # 3. Training-free AQI evaluation & COCO mask AP
 python evaluation/eval_aqi.py --help
 
-# 4. Plucking-zone localization & selective execution / robustness evaluation
+# 4. Plucking-zone localisation & selective execution / robustness evaluation
 python evaluation/eval_plucking_zone.py --help
 
 # 5. Jetson TensorRT 10.3 FP16 engine build & benchmark
@@ -166,7 +164,7 @@ If you find CrispMask useful in your research, please consider citing:
 ```bibtex
 @article{yang2026crispmask,
   title   = {CrispMask: Real-time tea shoot instance segmentation with morphological fidelity learning, reference-anchored basis adaptation, and geometric confidence coupling},
-  author  = {Yang, Zhiyuan and Yang, Jiae and Guo, Haobin and Hou, Mingxin and Niu, Zhaojun and Wang, Yujia and Yao, Yichen},
+  author  = {Yang, Zhiyuan and Guo, Haobin and Hou, Mingxin and Niu, Zhaojun and Yao, Yichen},
   journal = {Biosystems Engineering},
   year    = {2026},
   note    = {Submitted}
