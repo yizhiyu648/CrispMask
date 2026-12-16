@@ -13,7 +13,7 @@ Official PyTorch implementation of:
 > <sup>a</sup> School of Mechanical Engineering, Guangdong Ocean University, Zhanjiang, 524088, Guangdong, China
 > <sup>b</sup> Institute of Agricultural Machinery Research, Chinese Academy of Tropical Agricultural Sciences, Zhanjiang, 524013, Guangdong, China
 >
-> *Submitted to Biosystems Engineering (Elsevier)* | Corresponding author: Mingxin Hou (`houmx@gdou.edu.cn`)
+> *Submitted to Precision Agriculture (Springer)* | Corresponding author: Mingxin Hou (`houmx@gdou.edu.cn`)
 
 <p align="center">
   <img src="assets/overview.png" width="94%" alt="CrispMask architecture overview"/>
@@ -165,7 +165,7 @@ If you find CrispMask useful in your research, please consider citing:
 @article{yang2026crispmask,
   title   = {CrispMask: Real-time tea shoot instance segmentation with morphological fidelity learning, reference-anchored basis adaptation, and geometric confidence coupling},
   author  = {Yang, Zhiyuan and Guo, Haobin and Hou, Mingxin and Niu, Zhaojun and Yao, Yichen},
-  journal = {Biosystems Engineering},
+  journal = {Precision Agriculture},
   year    = {2026},
   note    = {Submitted}
 }
