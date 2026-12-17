@@ -6,12 +6,12 @@
 
 Official PyTorch implementation of:
 
-> **CrispMask: Real-time tea shoot instance segmentation with morphological fidelity learning, reference-anchored basis adaptation, and geometric confidence coupling**
+> **CrispMask: Real-time tea shoot instance segmentation with boundary-weighted prototype learning, anchored refinement, and mask-quality scoring**
 >
-> Zhiyuan Yang<sup>a</sup>, Haobin Guo<sup>a</sup>, Mingxin Hou<sup>a,*</sup>, Zhaojun Niu<sup>b</sup>, Yichen Yao<sup>a</sup>
+> Zhiyuan Yang<sup>1</sup>, Haobin Guo<sup>1</sup>, Mingxin Hou<sup>1,*</sup>, Zhaojun Niu<sup>2</sup>, Yichen Yao<sup>1</sup>
 >
-> <sup>a</sup> School of Mechanical Engineering, Guangdong Ocean University, Zhanjiang, 524088, Guangdong, China
-> <sup>b</sup> Institute of Agricultural Machinery Research, Chinese Academy of Tropical Agricultural Sciences, Zhanjiang, 524013, Guangdong, China
+> <sup>1</sup> School of Mechanical Engineering, Guangdong Ocean University, Zhanjiang, 524088, Guangdong, China
+> <sup>2</sup> Institute of Agricultural Machinery Research, Chinese Academy of Tropical Agricultural Sciences, Zhanjiang, 524013, Guangdong, China
 >
 > *Submitted to Precision Agriculture (Springer)* | Corresponding author: Mingxin Hou (`houmx@gdou.edu.cn`)
 
@@ -23,24 +23,30 @@ Official PyTorch implementation of:
 
 ## Abstract
 
-Selective robotic plucking of premium tea requires each tender shoot to be outlined precisely because the plucking point lies on a stem only a few pixels wide. Computer vision for tea shoots has been developed mainly for detection, and real-time segmentation models are limited in two aspects: masks are scored by box confidences nearly uncorrelated with mask quality, and they are linear combinations of a few low-resolution shared prototypes that blur thin stems; shoots are thus detected reliably but seldom outlined precisely. To overcome both limitations, three methods were proposed and integrated into YOLO26s-seg to form **CrispMask**: with **geometric confidence coupling (GCC)**, each shoot's confidence is tied to its mask quality, and with **morphological fidelity learning (MFL)** and **reference-anchored basis adaptation (RABA)**, the prototypes are refined so that buds, young leaves, and thin stems are outlined sharply. On a public tea shoot dataset, the confidence of CrispMask closely tracked mask quality, and average precision at a strict intersection-over-union threshold of 0.90 increased by 20.67 percentage points over YOLO26s-seg (22.91% to 43.58%) with a 0.25% parameter increase; CrispMask also surpassed eight representative models in average precision, skeleton agreement, and plucking-point localisation, remained effective on field images, and ran in real time on embedded devices. These results indicate that robotic vision can advance from locating shoots to outlining them precisely and deriving stem plucking points via mask skeletons, providing a perception basis for autonomous harvesting of premium tea.
+**Purpose:** Selective robotic plucking of premium tea (*Camellia sinensis*) requires accurate shoot contours because cutting points lie on stems a few pixels wide. Yet real-time models use coarse shared prototypes and box confidences weakly related to mask quality. This study aimed to determine whether quality-aware confidence and refined prototypes improve strict-overlap segmentation, mask selection, and plucking-point localisation.
+
+**Methods:** CrispMask extended YOLO26s-seg: mask-quality scoring paired an analytic quality index with a lightweight head, while boundary-weighted prototype learning added a contour-weighted fine-scale prototype head. Anchored prototype refinement then adjusted prototype outputs under fixed features, boxes, and coefficients. Evaluation covered 13,389 source-grouped public images across three runs, eight comparators, two earlier YOLO generations, 333 field images, skeleton-derived plucking zones, and Jetson devices.
+
+**Results:** Over YOLO26s-seg, CrispMask increased test mask average precision from 66.95% to 73.67%, and from 22.91% to 43.58% at 0.90 intersection-over-union, adding 0.25% more parameters. The analytic quality index increased baseline confidence–overlap rank correlation from 0.14 to 0.80, and CrispMask lowered risk–coverage curve area during mask selection from 50.38% to 21.58%. It surpassed eight comparators and increased pooled field average precision from 48.59% to 55.02%. On the thinnest third of shoots, 96.17% of plucking points fell within 3 pixels of the reference segment, while segmentation ran at 102.2 frames per second on Jetson AGX Orin.
+
+**Conclusion:** Aligning confidence with mask quality and refining shared prototypes enable accurate real-time contours and reliable mask selection, supporting autonomous selective tea harvesting.
 
 ---
 
 ## Method Overview
 
-CrispMask addresses confidence miscalibration and coarse shared-basis geometry through three coupled components added to YOLO26s-seg (+28,193 parameters, **+0.25%**):
+CrispMask addresses confidence miscalibration and coarse shared-prototype geometry through three complementary components added to YOLO26s-seg (+28,193 parameters, **+0.25%**):
 
-1. **Morphological Fidelity Learning (MFL, Stage A):** Replaces the 160 × 160 prototype output with a lightweight 320 × 320 high-resolution output stage (+11,104 parameters; 2 × 2 input pixels per prototype cell) and supervises mask learning with contour weights $w(x) = 1 + 3(1 - |2\overline{y}(x) - 1|)$ computed over a 9 × 9 local window.
-2. **Reference-Anchored Basis Adaptation (RABA, Stage B):** Freezes the backbone, neck, detection heads, mask coefficients, quality head, and all BatchNorm statistics, adapting the 10,848 HR prototype-output weights using contour-weighted BCE + instance Dice loss anchored to the frozen Stage A prototype reference via an MSE term ($\lambda_{\text{T}} = 1$). Adds zero inference parameters or operators.
-3. **Geometric Confidence Coupling (GCC):**
+1. **Boundary-Weighted Prototype Learning (BPL, Stage A):** Replaces the 160 × 160 prototype output with a lightweight 320 × 320 fine-scale prototype head (+11,104 parameters; 2 × 2 input pixels per prototype cell) and supervises mask learning with contour weights $w(x) = 1 + 3(1 - |2\overline{y}(x) - 1|)$ computed over a 9 × 9 local window.
+2. **Anchored Prototype Refinement (APR, Stage B):** Freezes the backbone, neck, detection heads, mask coefficients, quality head, and all BatchNorm statistics, updating only the 10,848 convolutional weights of the fine-scale prototype head using contour-weighted BCE + instance Dice loss anchored to the frozen Stage A prototype reference via an MSE term ($\lambda_{\text{T}} = 1$). Adds zero inference parameters or operators.
+3. **Mask-Quality Scoring (MQS):**
    - *Learned Quality Head* (+17,089 parameters): Concatenates 16-channel projected anchor features with 32 mask coefficients into a 48 → 32 → 32 → 1 MLP predicting mask IoU $q_i$ for NMS scoring ($p_i \cdot q_i$).
    - *Analytic Quality Index (AQI)* (training-free): Evaluates each retained binary mask $M_i(x) = \mathbf{1}[z_i(x) > 0]$ against its temperature-scaled foreground probability field $\pi_i(x) = \sigma(z_i(x)/\tau)$ ($\tau = 1.5$) over the box ROI:
      $$\hat{q}_i = \frac{I_i}{U_i} = \frac{I_i}{A_i} \cdot \frac{A_i}{A_i + E_i}, \qquad s_i = p_i \hat{q}_i$$
-     combining interior confidence ($I_i / A_i$) with an exterior factor ($A_i / (A_i + E_i)$) that penalises response mass $E_i$ spilling past the predicted contour.
+     combining interior confidence ($I_i / A_i$) with an exterior factor ($A_i / (A_i + E_i)$) that penalises response mass $E_i$ extending past the predicted contour.
 
 <p align="center">
-  <img src="assets/aqi_mechanism.png" width="90%" alt="Geometric confidence coupling and Analytic Quality Index (AQI)"/>
+  <img src="assets/aqi_mechanism.png" width="90%" alt="Mask-quality scoring (MQS) and Analytic Quality Index (AQI)"/>
 </p>
 
 ---
@@ -54,9 +60,9 @@ All public-benchmark metrics are reported on the source-grouped test split (`TES
 | Model | TEST AP (%) | ΔAP (pp) | TEST AP₅₀ (%) | TEST AP₇₅ (%) | TEST AP₉₀ (%) | ΔAP₉₀ (pp) | DEV AP (%) |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | YOLO26s-seg (BASE) | 66.95 ± 0.06 | – | **92.25 ± 0.16** | 80.40 ± 0.21 | 22.91 ± 1.02 | – | 67.91 ± 0.15 |
-| + GCC (AQI) | 70.93 ± 0.10 | +3.98 | 91.83 ± 0.11 | 82.29 ± 0.13 | 38.38 ± 0.55 | +15.47 | 71.37 ± 0.18 |
-| + MFL (Stage A) | 72.22 ± 0.40 | +5.27 | 92.01 ± 0.58 | 84.14 ± 0.52 | 40.50 ± 0.38 | +17.59 | 72.36 ± 0.25 |
-| **+ RABA = CrispMask** | **73.67 ± 0.35** | **+6.72** | 92.22 ± 0.50 | **85.15 ± 0.54** | **43.58 ± 0.45** | **+20.67** | **73.84 ± 0.18** |
+| + MQS (AQI) | 70.93 ± 0.10 | +3.98 | 91.83 ± 0.11 | 82.29 ± 0.13 | 38.38 ± 0.55 | +15.47 | 71.37 ± 0.18 |
+| + BPL (Stage A) | 72.22 ± 0.40 | +5.27 | 92.01 ± 0.58 | 84.14 ± 0.52 | 40.50 ± 0.38 | +17.59 | 72.36 ± 0.25 |
+| **+ APR = CrispMask** | **73.67 ± 0.35** | **+6.72** | 92.22 ± 0.50 | **85.15 ± 0.54** | **43.58 ± 0.45** | **+20.67** | **73.84 ± 0.18** |
 
 ### 2. Comparison with Eight Representative Instance Segmentation Models (Tables 5 & 8)
 
@@ -91,18 +97,18 @@ All public-benchmark metrics are reported on the source-grouped test split (`TES
 CrispMask/
 ├── assets/
 │   ├── overview.png                         # Architecture overview (Fig. 2)
-│   └── aqi_mechanism.png                    # GCC / AQI mechanism (Fig. 5)
+│   └── aqi_mechanism.png                    # MQS / AQI mechanism (Fig. 5)
 ├── manifests/
 │   ├── public_split_70_15_15_manifest.json  # Frozen 70/15/15 source-grouped split of public benchmark
 │   └── stageb_train1916_manifest.json       # Fixed 1,916-image Stage B pool manifest with SHA-256 hashes
 ├── configs/
-│   └── yolo26s-seghr.yaml                   # YOLO26s-seg with 320×320 HR prototype head
-├── crispmask/                               # Core method (MFL, RABA, GCC)
-│   ├── hiresproto26.py                      #   320×320 HR prototype output stage (11,104 params)
+│   └── yolo26s-seghr.yaml                   # YOLO26s-seg with 320×320 fine-scale prototype head
+├── crispmask/                               # Core method (BPL, APR, MQS)
+│   ├── hiresproto26.py                      #   320×320 fine-scale prototype head (11,104 params)
 │   ├── bwloss.py                            #   Contour-weighted mask BCE loss (Eq. 2)
-│   ├── maskscore26.py                       #   GCC learned mask-quality head (17,089 params)
+│   ├── maskscore26.py                       #   MQS learned mask-quality head (17,089 params)
 │   ├── train_stage_a.py                     #   Stage A joint training & continuation controls
-│   └── stageb_raba.py                       #   Stage B Reference-Anchored Basis Adaptation (Eqs. 3–4)
+│   └── stageb_raba.py                       #   Stage B Anchored Prototype Refinement (APR; Eqs. 3–4)
 ├── evaluation/                              # Quality scoring, plucking-zone & robustness evaluation
 │   ├── eval_aqi.py                          #   Analytic Quality Index (AQI, Eq. 5) & COCOeval
 │   ├── eval_plucking_zone.py                #   Skeleton stem/plucking-point (Eqs. 6–7) & AURC (Eq. 8)
@@ -112,6 +118,8 @@ CrispMask/
 ├── deployment/                              # Jetson AGX Orin / Orin NX TensorRT FP16 pipeline
 └── baselines/                               # Faithful YOLOv8-TEA reimplementation
 ```
+
+> **Note on file names:** Original module and config file names (`hiresproto26.py`, `yolo26s-seghr.yaml`, `stageb_raba.py`) are preserved verbatim for backward compatibility and reproducibility; they implement the 320 × 320 fine-scale prototype head (BPL) and Stage B anchored prototype refinement (APR) described in the manuscript.
 
 ---
 
@@ -130,7 +138,7 @@ pip install -r requirements.txt
 
 > **Note:** No dataset images, annotations, or model weights are distributed in this repository.
 
-1. **Public tea shoot benchmark:** Download version 16 of the public *tea* dataset (CC BY 4.0) from [Roboflow Universe](https://universe.roboflow.com/tea-uim6p/tea-1jise/dataset/16). Use `manifests/public_split_70_15_15_manifest.json` to reproduce the exact source-grouped 70 / 15 / 15 (`train` / `DEV` / `TEST`) partition without source leakage across splits, and `manifests/stageb_train1916_manifest.json` for Stage B (RABA).
+1. **Public tea shoot benchmark:** Download version 16 of the public *tea* dataset (CC BY 4.0) from [Roboflow Universe](https://universe.roboflow.com/tea-uim6p/tea-1jise/dataset/16). Use `manifests/public_split_70_15_15_manifest.json` to reproduce the exact source-grouped 70 / 15 / 15 (`train` / `DEV` / `TEST`) partition without source leakage across splits, and `manifests/stageb_train1916_manifest.json` for Stage B (APR).
 2. **Trained model weights:** Trained model weights are available from the corresponding author upon reasonable request.
 
 ---
@@ -138,10 +146,10 @@ pip install -r requirements.txt
 ## Quick Start
 
 ```bash
-# 1. Stage A training (MFL + GCC quality head)
+# 1. Stage A training (BPL + MQS quality head)
 python crispmask/train_stage_a.py --help
 
-# 2. Stage B Reference-Anchored Basis Adaptation (RABA)
+# 2. Stage B Anchored Prototype Refinement (APR)
 python crispmask/stageb_raba.py --help
 
 # 3. Training-free AQI evaluation & COCO mask AP
@@ -163,7 +171,7 @@ If you find CrispMask useful in your research, please consider citing:
 
 ```bibtex
 @article{yang2026crispmask,
-  title   = {CrispMask: Real-time tea shoot instance segmentation with morphological fidelity learning, reference-anchored basis adaptation, and geometric confidence coupling},
+  title   = {CrispMask: Real-time tea shoot instance segmentation with boundary-weighted prototype learning, anchored refinement, and mask-quality scoring},
   author  = {Yang, Zhiyuan and Guo, Haobin and Hou, Mingxin and Niu, Zhaojun and Yao, Yichen},
   journal = {Precision Agriculture},
   year    = {2026},
